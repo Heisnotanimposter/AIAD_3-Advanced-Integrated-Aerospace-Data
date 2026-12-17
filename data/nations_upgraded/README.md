@@ -1,20 +1,26 @@
-# AIAD_3 Upgraded Multi-Nation Dataset (Version 7, cycle 6)
+# AIAD v7 Upgraded Nations Dataset
 
-- Nations: 112
-- Resolution: hourly UTC, window 2020-01-01 .. 2026-12-17
-- Columns: 71 = 15 legacy + 20 cycle-1 + 11 cycle-2 + 9 cycle-3 + 9 cycle-4 + 3 cycle-5 + 3 cycle-6 + data_source
-- Total rows (CSV, full): 6,835,584
-- Total rows (JSON, 720h tail): 80,640
+- Schema: `aiad_v7_upgraded_v9` (cycle 9)
+- Generated (UTC): 2026-12-17T23:19:46.570709+00:00
+- Window (UTC): 2020-01-01T00:00:00+00:00 .. 2026-12-17T23:00:00+00:00
+- Resolution: hourly
+- Countries: 140
+- Total rows (CSV): 8544480
+- Total rows (JSON tail): 100800
+- Columns: 75 (15 legacy + 59 derived + data_source)
 
-## Cycle-6 additions
-- 12 new nations (AZ, BG, BH, CY, DO, GT, HN, JM, KG, LA, PA, PY) built from real API values: Open-Meteo Forecast API `past_days` history for the most recent ~92 days (incl. layered cloud cover) and NASA POWER Hourly Point for 2020 onward.
-- Three derived features: wet_bulb_temperature_c (Stull 2011), pressure_tendency_1h_hpa, temperature_tendency_1h_c.
-- Open-Meteo archive probed once per run (quota state logged when blocked).
-- `data_source` labels: `open-meteo-era5`, `nasa-power-merra2`, `open-meteo-forecast-past`.
+## Cycle 9 additions
+
+- New nations (10 built / 10 targeted): MU, BB, BS, LU, BT, MV, GY, ME, LV, SC
+- New derived features: cloud_base_temperature_c, solar_zenith_cosine
+- Archive probe: 429-blocked (see .orchestra/BLOCKED_SOURCES.txt)
+- Data policy: REAL API values only (Open-Meteo / NASA POWER). No synthetic/random generation.
 
 ## Files
-- `{CODE}.csv` — full hourly series (legacy columns first, derived features appended, data_source last).
-- `{CODE}.json` — last 720 hours, legacy-compatible schema.
-- `nations_manifest.json`, `provenance.json`, `validation_report.json`, `_cache/`.
 
-Rebuild: `python3 Version7/scripts/upgrade_dataset_v7_cycle6.py --start 2020-01-01 --end 2026-12-17`
+- `nations_manifest.json`: per-nation metadata and means
+- `provenance.json`: schema/feature/source provenance
+- `validation_report.json`: validator output
+- `{CODE}.csv`: full hourly time series
+- `{CODE}.json`: recent tail (720 hours) for quick inspection
+

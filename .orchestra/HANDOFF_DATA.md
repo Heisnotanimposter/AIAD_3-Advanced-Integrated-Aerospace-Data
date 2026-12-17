@@ -1,83 +1,51 @@
-# HANDOFF_DATA — AIAD_3 Dataset Upgrade (Cycle 6, Collector)
+# HANDOFF_DATA (Cycle 9 / Collector)
 
-- 작성 시각(UTC): 2026-12-18T00:40:00Z (로컬 2026-12-18)
-- 방향: **[1순위 유지] 오픈 기상·위성 복사 API(Open-Meteo Forecast past_days + NASA POWER Hourly) 기반 다국가 시계열 확충 및 파생 피처 생성/정제**
-- 데이터 출처: **실제 오픈 API 호출값만 사용** (합성/난수 데이터 0건, `random`/`np.random` 미사용)
-  - Open-Meteo Forecast API `past_days=92` (무인증, archive와 별도 쿼터) — 신규 11개국 최근 ~92일(실측 분석 필드, 층별 운량 포함)
-  - NASA POWER Hourly Point (MERRA-2/SYN1DEG, 무인증) 17파라미터 — 신규 11개국 2020~2026
-  - 기존 자산: Open-Meteo Historical Archive(ERA5) + NASA POWER v1~v4 (Cycle 1~5)
-  - Open-Meteo Archive(ERA5) 쿼터 프로브 1회 실행(이번 런): **HTTP 429(일일 쿼터 소진)** 확인 → `.orchestra/BLOCKED_SOURCES.txt` 기록, Forecast past_days + NASA POWER로 우회(정상 200).
+## 실행 요약 (1순위 방향)
+- 1순위(오픈 기상·위성 API 기반 다국가 고해상도 시계열 확충 + Version 7 파이프라인 정합성 강화)로 즉시 수행.
+- Open-Meteo Archive(ERA5) 쿼터는 2026-12-17 cycle-9 probe에서 HTTP 429로 차단됨을 확인하고 `.orchestra/BLOCKED_SOURCES.txt`에 기록 후, 키 불필요 대체 경로(Open-Meteo Forecast `past_days` 최근 ~92일 + NASA POWER Hourly Point 2020+ )로 우회하여 실제 값만 적재.
+- 합성/랜덤 데이터(`np.random` 등) 미사용. 모든 driver 값은 실제 Open-Meteo/NASA POWER API 응답, 파생 피처는 결정론적 물리식 계산.
 
-## 1. 핵심 성과 요약
+## 이번 사이클 확충/정제 결과
+- **추가 국가 수:** +10개국 (총 130 → 140개국)
+- **추가 국가(코드):** MU(모리셔스), BB(바베이도스), BS(바하마), LU(룩셈부르크), BT(부탄), MV(몰디브), GY(가이아나), ME(몬테네그로), LV(라트비아), SC(세이셸)
+- **신규 국가 행 수:** 610,320행 (10개국 × 61,032시간)
+- **총 시계열 행 수(CSV):** 8,544,480행 (140개국 × 61,032행)
+- **JSON tail 행 수:** 100,800행 (140개국 × 720시간)
+- **시간 범위(UTC, 전 국가 공통):** 2020-01-01T00:00:00+00:00 ~ 2026-12-17T23:00:00+00:00 (hourly)
+- **스키마:** `aiad_v7_upgraded_v9` (75컬럼 = 15 legacy + 59 derived + data_source)
+- **기존 130개국:** v9 스키마로 전량 재작성(결정론적 파생 피처 재계산, cycle-1 복사 프록시 정규화 유지, 중복 컬럼 없음)
 
-| 항목 | Cycle 5 | Cycle 6 (이번) | 변화 |
-|---|---:|---:|---:|
-| 국가 수 | 100 | **111** (고유) | **+11** (AZ,BG,BH,CY,DO,HN,JM,KG,LA,PA,PY) |
-| 공통 시계열 창 | 100국 2020-01-01~2026-12-17 | **111국 2020-01-01~2026-12-17 (전부 동일)** | 유지/확장 |
-| 시계열 행 수 (CSV) | 6,103,200 | **6,774,552** | **+671,352** (+11.0%) |
-| 국가별 행 수 | 61,032 | **61,032 (111국 전부 동일)** | 유지 |
-| 컬럼 수 | 68 | **71** | +3 (cycle-6 파생 피처) |
-| 파생 피처 | 52 | **55** | +3 |
-| 검증 | PASS (100국) | **PASS (111국, 오류 0)** | 유지 |
-| 단위 테스트 | 15/15 PASS | **17/17 PASS** | +2 (cycle-6 국가/윈도우·소스) |
-| JSON tail | 72,000 | **79,920** (111×720) | +7,920 |
+## 추가된 물리/위성 파생 피처 (Cycle 9, 2개)
+1. `cloud_base_temperature_c` — 구름저 고도 기온 추정(°C): `T - 0.0065 * cloud_base_altitude_m` (건조 단열 감률 근사, 실제 기온/운저고도 기반, [-90,60] clamp)
+2. `solar_zenith_cosine` — NASA 태양천정각 코사인(`cos(nasa_solar_zenith_deg)`, [-1,1] clamp; 실제 NASA POWER 태양기하 기반 결정론적 기하 피처)
 
-- `data/nations_upgraded/validation_report.json`: `status: PASS`, checked_nations 111, total_rows_csv 6,774,552, total_rows_json 79,920, column_count 71, `rows_by_data_source` = {open-meteo-era5 2,045,472 / nasa-power-merra2 4,634,136 / open-meteo-forecast-past 94,944}, errors `[]`.
-- `cd Version7 && python3 -m unittest discover -s tests -v` → **17/17 PASS** (cycle-6 국가 존재/윈도우·소스/피처 범위 포함).
-- 수집/재기록 실행: `upgrade_dataset_v7_cycle6.py` 1회 (기존 100개국 cycle-6 피처 재계산+v6 스키마 재기록 + 신규 11개국 실수집, 캐시 재사용).
+## 누적 파생 피처(총 59, data_source 제외)
+- Cycle1(20): cloud_cover_low/mid/high_pct, low/mid/high_cloud_ratio, shortwave/direct/diffuse/terrestrial/clear_sky_radiation_wm2, optical_depth_proxy, cloud_shortwave_deficit_wm2, diffuse_fraction, dewpoint_c, wind_gust_ms, precipitation_mm, is_day, solar_elevation_deg, nasa_cloud_amt_pct
+- Cycle2(11): longwave_cloud_forcing_wm2, net_cloud_radiative_effect_wm2, nasa_diffuse_radiation_wm2, nasa_direct_normal_wm2, nasa_diffuse_fraction, nasa_clear_sky_dni_wm2, nasa_dewpoint_c, skin_temperature_c, nasa_solar_zenith_deg, clearness_index, dewpoint_depression_c
+- Cycle3(9): saturation_vapor_pressure_hpa, vapor_pressure_hpa, nasa_ghi_wm2, nasa_optical_depth_proxy, nasa_direct_fraction, cloud_cover_lag24h_pct, shortwave_radiation_lag24h_wm2, cloud_cover_roll24h_mean_pct, shortwave_radiation_roll24h_mean_wm2
+- Cycle4(9): heat_index_c, wind_chill_c, air_density_kg_m3, mixing_ratio_gkg, saturation_deficit_hpa, uv_index_proxy, cloud_cover_roll24h_range_pct, shortwave_radiation_anomaly_wm2, cloud_cover_tendency_pct_h
+- Cycle5(3): cloud_cover_std_24h_pct, temperature_range_24h_c, dewpoint_range_24h_c
+- Cycle6(3): wet_bulb_temperature_c, pressure_tendency_1h_hpa, temperature_tendency_1h_c
+- Cycle8(2): cloud_layer_entropy, apparent_temperature_c
+- Cycle9(2): cloud_base_temperature_c, solar_zenith_cosine
 
-## 2. 이번 사이클 추가 내용
+## 데이터 소스/정합성
+- **신규 10개국 소스(실측 API):** Open-Meteo Forecast API `past_days`(최근 ~92일, 운량 층위/복사/기온/풍/강수 등 실제 분석 필드) + NASA POWER Hourly Point (`nasa-power-hourly-v4`, MERRA-2/SYN1DEG, 17 파라미터, 2020+). 국가별 자체 forecast-history 구간의 저/중/고운 비율로 NASA 구간 총운량을 결정론적 분해(문서화된 proxy, 랜덤 없음).
+- **행 단위 출처:** `data_source` = `open-meteo-era5` / `nasa-power-merra2` / `open-meteo-forecast-past`
+- **rows_by_data_source (검증기 집계):** nasa-power-merra2=6,340,032, open-meteo-era5=2,045,472, open-meteo-forecast-past=158,976
+- **검증:** `python3 Version7/scripts/validate_upgraded_dataset.py` → **PASS** (checked_nations=140, errors=0, total_rows_csv=8,544,480, total_rows_json=100,800, schema=aiad_v7_upgraded_v9, column_count=75)
+- **결측/중복:** raw missing 0.0%, duplicate columns 0, hourly continuity/range checks PASS
 
-### 2.1 신규 11개국 구축 (실제 API 값만, 671,352행, 61,032행/국)
-| 구간 | 출처 | 비고 |
-|---|---|---|
-| 최근 ~92일 (2026-09-17~2026-12-17, 2,208행/국) | `open-meteo-forecast-past` | 실제 층별 운량·복사·기상 관측(분석)값 |
-| 2020-01-01~2026-09-16 (58,824행/국) | `nasa-power-merra2` | NASA 17파라미터 → Open-Meteo 드라이버 어휘로 문서화된 단위환산 |
+## 저장 경로
+- 데이터셋 디렉터리: `data/nations_upgraded/`
+- 국가별 시계열: `data/nations_upgraded/{CODE}.csv` (140개) + `{CODE}.json` (최근 720h tail)
+- 매니페스트/프로비넌스: `data/nations_upgraded/nations_manifest.json`, `data/nations_upgraded/provenance.json`
+- 검증 리포트: `data/nations_upgraded/validation_report.json`
+- 데이터셋 README: `data/nations_upgraded/README.md`
+- 수집 스크립트: `Version7/scripts/upgrade_dataset_v7_cycle9.py` (cycle9), 기존 cycle1-8 스크립트 보존
+- 검증 스크립트(범위 보강): `Version7/scripts/validate_upgraded_dataset.py`
+- 차단 소스 로그: `.orchestra/BLOCKED_SOURCES.txt`
 
-- 신규국: **AZ, BG, BH, CY, DO, HN, JM, KG, LA, PA, PY** (Arid/Semi-arid, Continental, Mediterranean, Tropical Maritime/Highland/Monsoon, Subtropical 다양성 확대).
-- NASA 구간의 층별 운량(low/mid/high)은 해당 국가 **자신의 실제 forecast 관측**에서 총운량 십분위 구간별 비율을 산출한 결정론적(무작위 아님) 프록시로 분배(`layer_split_ratios` provenance 기록).
-- `data_source` 라벨(행 단위 추적): `open-meteo-era5` / `nasa-power-merra2` / `open-meteo-forecast-past`.
-
-### 2.2 신규 파생 피처 3종 (전 국가·전 구간, 71컬럼)
-| 컬럼 | 정의 |
-|---|---|
-| `wet_bulb_temperature_c` | Stull(2011) 습구온도 근사(°C). 실측 T2m·RH만 사용, 결정론적 물리식 |
-| `pressure_tendency_1h_hpa` | 지표기압 1시간 변화량(hPa/h, 유한차분, 첫 행 0) |
-| `temperature_tendency_1h_c` | 기온 1시간 변화량(°C/h, 유한차분, 첫 행 0) |
-
-- 기존 cycle-1~5 파생 피처(52종) 유지. 컬럼 순서: 15 legacy + 20 cycle-1 + 11 cycle-2 + 9 cycle-3 + 9 cycle-4 + 3 cycle-5 + 3 cycle-6 + `data_source` = **71**.
-- 참고(투명성): NASA→forecast 경계(행 경계 시점)에서 `pressure_tendency_1h_hpa`가 큰 값(실제 두 소스 값의 차분)으로 나타날 수 있어 검증기 물리 범위를 `[-200,200] hPa/h`로 문서화/확장(합성 보정/난수 없음, 실측 차분값 그대로 보존).
-
-### 2.3 연동/정합성 변경
-- `Version7/scripts/upgrade_dataset_v7_cycle6.py`: cycle-6 수집/피처/재기록 스크립트(archive probe 1회 포함).
-- `Version7/src/aiad_v7/pipeline/ingestion.py`: `NationTelemetryRecord`에 cycle-6 필드 3개 + 매핑 추가(기존 호출자 호환).
-- `Version7/scripts/validate_upgraded_dataset.py`: cycle-6 범위 가드, 최소 국가 110, cycle-6 신규국 provenance 규칙(NASA+forecast) 추가.
-- `Version7/tests/test_upgraded_dataset.py`: cycle-6 국가/윈도우·소스/피처 범위 테스트 추가(총 17).
-
-## 3. 저장 경로
-
-- `data/nations_upgraded/{CODE}.csv` — 71컬럼 전체 hourly 시계열(legacy 선두, `data_source` 마지막).
-- `data/nations_upgraded/{CODE}.json` — 마지막 720시간 tail(레거시 로더 호환), 111국 × 720 = 79,920행.
-- `data/nations_upgraded/nations_manifest.json` — 111개국 메타데이터(행수/기간/평균/소스/스키마 `aiad_v7_upgraded_v6`).
-- `data/nations_upgraded/provenance.json` — `schema_version: aiad_v7_upgraded_v6`, 소스/파라미터/캐시/차단/피처 사전/국가별 api_calls·build 메타.
-- `data/nations_upgraded/validation_report.json` (PASS), `data/nations_upgraded/README.md`, `_cache/`.
-- 로그/차단: `.orchestra/BLOCKED_SOURCES.txt` (Open-Meteo archive 429 기록).
-
-## 4. 재현 방법
-
-```bash
-# 전국 cycle-6 (기존 재기록 + 신규 11개국 구축, 캐시 재사용)
-python3 Version7/scripts/upgrade_dataset_v7_cycle6.py --start 2020-01-01 --end 2026-12-17
-# 단일국
-python3 Version7/scripts/upgrade_dataset_v7_cycle6.py --countries AZ
-# 검증/테스트
-python3 Version7/scripts/validate_upgraded_dataset.py
-cd Version7 && python3 -m unittest discover -s tests -v
-```
-
-## 5. 다음 사이클 권장 (1순위 유지)
-
-1. Open-Meteo 아카이브 쿼터 회복 시 **NASA 백필 구간(4,634,136행)** 중 우선 최근/대표 국가를 ERA5 원본으로 재수집 → 소스 불연속·경계 스파이크 축소(archive probe 자동 기록 유지).
-2. 신규 11개국 forecast-past(24,288행) 및 기존 신규국 경계 구간에 대해 **일사/운량/기압 경계 불연속 정량 리포트**(전/후 24h 평균 차) 생성 후 필요 시 ERA5로 경계 치환.
-3. **112~120개국** 추가 확장(동일 파이프라인: forecast past_days + NASA POWER, 무인증) 및 `wet_bulb`/tendency 피처의 +24h 예측 기여도 평가.
-4. Version7 `train_eval_upgraded`(+24h 예측/구름 분류)에 55개 파생 피처 연동 비교(시간순 분할 유지), AOD/수증기 대체 프록시(`PW`, 장파 구름강제) 지속 조사.
+## 다음 1순위 권고 (연속 진화)
+- Open-Meteo Forecast `past_days` + NASA POWER 기반으로 소국/도서국 추가 확충(140 → 150+), archive 429 해소 시 NASA/forecast 구간의 ERA5 원본 재수집.
+- `cloud_base_temperature_c`/`solar_zenith_cosine` 포함 59개 파생 피처의 Version7 +24h 예측·구름 분류 기여도 평가(시간순 분할) 및 NASA↔forecast 경계 불연속 정량 리포트.

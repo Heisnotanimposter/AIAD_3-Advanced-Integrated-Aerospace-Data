@@ -84,6 +84,12 @@ RANGES = {
     "wet_bulb_temperature_c": (-60.0, 60.0),
     "pressure_tendency_1h_hpa": (-200.0, 200.0),  # widened: real source-boundary jumps (NASA->forecast) can be large
     "temperature_tendency_1h_c": (-40.0, 40.0),
+    # Cycle-8 derived features
+    "cloud_layer_entropy": (0.0, 1.0),
+    "apparent_temperature_c": (-90.0, 60.0),
+    # Cycle-9 derived features
+    "cloud_base_temperature_c": (-90.0, 60.0),
+    "solar_zenith_cosine": (-1.0, 1.0),
 }
 
 DATA_SOURCES = {"open-meteo-era5", "nasa-power-merra2", "open-meteo-forecast-past"}
@@ -255,6 +261,18 @@ def main() -> int:
                     errors.append(f"{code}: cycle-6 new-nation build without NASA POWER provenance")
                 if "open-meteo-forecast-past" not in srcs:
                     errors.append(f"{code}: cycle-6 new-nation build without Open-Meteo forecast provenance")
+            cycle7_build = cp.get("cycle7_new_nation_build", {})
+            if cycle7_build.get("rows", 0) > 0:
+                if not (srcs & {"nasa-power-hourly-v3", "nasa-power-hourly-v4"}):
+                    errors.append(f"{code}: cycle-7 new-nation build without NASA POWER provenance")
+                if "open-meteo-forecast-past" not in srcs:
+                    errors.append(f"{code}: cycle-7 new-nation build without Open-Meteo forecast provenance")
+            cycle8_build = cp.get("cycle8_new_nation_build", {})
+            if cycle8_build.get("rows", 0) > 0:
+                if not (srcs & {"nasa-power-hourly-v3", "nasa-power-hourly-v4"}):
+                    errors.append(f"{code}: cycle-8 new-nation build without NASA POWER provenance")
+                if "open-meteo-forecast-past" not in srcs:
+                    errors.append(f"{code}: cycle-8 new-nation build without Open-Meteo forecast provenance")
             for c in cp["api_calls"]:
                 if "error" in c:
                     errors.append(f"{code}: provenance api error {c.get('error')}")
@@ -263,8 +281,8 @@ def main() -> int:
         total_json_rows += len(tail)
         checked += 1
 
-    if len(manifest) < 110:
-        errors.append(f"only {len(manifest)} nations (<110 target)")
+    if len(manifest) < 120:
+        errors.append(f"only {len(manifest)} nations (<120 target)")
     if total_rows != prov.get("total_rows"):
         errors.append(f"provenance total_rows mismatch: {total_rows} vs {prov.get('total_rows')}")
 
@@ -273,7 +291,7 @@ def main() -> int:
         "checked_nations": checked,
         "total_rows_csv": total_rows,
         "total_rows_json": total_json_rows,
-        "expected_min_nations": 110,
+        "expected_min_nations": 120,
         "schema_version": prov.get("schema_version"),
         "column_count": len(expected_columns),
         "rows_by_data_source": dict(sorted(src_rows.items())),
