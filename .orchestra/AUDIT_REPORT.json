@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "total_countries": 111,
+  "total_rows": 6774552,
+  "dummy_data_detected": false,
+  "leakage_detected": false,
+  "critical_issues": [],
+  "next_mandatory_fix": ""
+}

@@ -1,0 +1,15 @@
+{
+  "status": "PASS",
+  "checked_nations": 111,
+  "total_rows_csv": 6774552,
+  "total_rows_json": 79920,
+  "expected_min_nations": 110,
+  "schema_version": "aiad_v7_upgraded_v6",
+  "column_count": 71,
+  "rows_by_data_source": {
+    "nasa-power-merra2": 4634136,
+    "open-meteo-era5": 2045472,
+    "open-meteo-forecast-past": 94944
+  },
+  "errors": []
+}

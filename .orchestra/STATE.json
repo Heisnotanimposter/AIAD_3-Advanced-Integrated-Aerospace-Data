@@ -1,0 +1,132 @@
+{
+  "project": "AIAD_3-Advanced-Integrated-Aerospace-Data",
+  "target_version": "Version7",
+  "cycle": 6,
+  "total_countries": 111,
+  "total_rows": 6774552,
+  "last_audit": "PASS",
+  "last_collector_run_utc": "2026-12-18T00:40:00Z",
+  "last_verification_utc": "2026-12-18T00:40:00Z",
+  "verification_status": "PASS",
+  "dataset_dir": "data/nations_upgraded",
+  "dataset_window_utc": {
+    "start": "2020-01-01T00:00:00+00:00",
+    "end": "2026-12-17T23:00:00+00:00"
+  },
+  "window_coverage": {
+    "2020-01-01T00:00:00+00:00": 111,
+    "2026-12-17T23:00:00+00:00": 111,
+    "note": "Cycle 6: all 111 nations cover 2020-01-01..2026-12-17 hourly. 11 new nations (AZ,BG,BH,CY,DO,HN,JM,KG,LA,PA,PY) built from Open-Meteo Forecast past_days (recent ~92 days, real analysed fields incl. layered cloud cover) + NASA POWER hourly (2020 onward) because Open-Meteo archive still returns HTTP 429 daily-limit (probed this run). GT was already present in base set (deduped)."
+  },
+  "resolution": "hourly",
+  "legacy_nations": 28,
+  "new_nations": 83,
+  "cycle4_nations": 12,
+  "cycle4_new_nation_list": [
+    "BO",
+    "MN",
+    "LK",
+    "MM",
+    "UZ",
+    "JO",
+    "RS",
+    "HU",
+    "CI",
+    "AO",
+    "PG",
+    "GE"
+  ],
+  "cycle4_new_nation_rows": 732384,
+  "cycle5_nations": 20,
+  "cycle5_new_nation_list": [
+    "AL",
+    "BA",
+    "BN",
+    "BY",
+    "CV",
+    "HR",
+    "CG",
+    "CM",
+    "MK",
+    "MG",
+    "MW",
+    "NA",
+    "SD",
+    "SY",
+    "TL",
+    "TM",
+    "VA",
+    "YE",
+    "ZW",
+    "MZ"
+  ],
+  "cycle5_new_nation_rows": 1220640,
+  "cycle6_nations": 11,
+  "cycle6_new_nation_list": [
+    "AZ",
+    "BG",
+    "BH",
+    "CY",
+    "DO",
+    "HN",
+    "JM",
+    "KG",
+    "LA",
+    "PA",
+    "PY"
+  ],
+  "cycle6_new_nation_rows": 671352,
+  "columns": 71,
+  "derived_features": 55,
+  "schema_version": "aiad_v7_upgraded_v6",
+  "json_tail_rows": 79920,
+  "json_tail_hours_per_nation": 720,
+  "sources": [
+    "open-meteo-archive",
+    "open-meteo-forecast-past",
+    "open-meteo-forecast-past-history",
+    "nasa-power-hourly",
+    "nasa-power-hourly-v2",
+    "nasa-power-hourly-v3",
+    "nasa-power-hourly-v4"
+  ],
+  "rows_by_data_source": {
+    "open-meteo-era5": 2045472,
+    "nasa-power-merra2": 4634136,
+    "open-meteo-forecast-past": 94944
+  },
+  "open_meteo_forecast_history_days": 92,
+  "nasa_power_parameters": 17,
+  "cycle4_api_calls": {
+    "open-meteo-forecast-past": 12,
+    "nasa-power-hourly-v4": 48
+  },
+  "cycle5_api_calls": {
+    "open-meteo-forecast-past": 20,
+    "nasa-power-hourly-v3": 60
+  },
+  "cycle6_api_calls": {
+    "open-meteo-forecast-past": 11,
+    "nasa-power-hourly-v3": 33
+  },
+  "backfilled_nations": 48,
+  "backfilled_rows": 2104704,
+  "raw_missing_pct": 0.0,
+  "validation_status": "PASS",
+  "validation_report": "data/nations_upgraded/validation_report.json",
+  "validation_column_count": 71,
+  "unit_test_status": "17/17 PASS",
+  "blocked_sources_log": ".orchestra/BLOCKED_SOURCES.txt",
+  "blocked_sources_summary": "Open-Meteo archive (ERA5) HTTP 429 daily quota exhausted (probed 2026-12-18 cycle-6 run) -> logged; fell back to Open-Meteo Forecast past_days + NASA POWER hourly (HTTP 200, real values).",
+  "scripts": {
+    "collector_cycle1": "Version7/scripts/upgrade_dataset_v7.py",
+    "collector_cycle2": "Version7/scripts/upgrade_dataset_v7_radiation.py",
+    "collector_cycle3": "Version7/scripts/upgrade_dataset_v7_cycle3.py",
+    "collector_cycle4": "Version7/scripts/upgrade_dataset_v7_cycle4.py",
+    "collector_cycle5": "Version7/scripts/upgrade_dataset_v7_cycle5.py",
+    "collector_cycle6": "Version7/scripts/upgrade_dataset_v7_cycle6.py",
+    "validator": "Version7/scripts/validate_upgraded_dataset.py"
+  },
+  "handoff": ".orchestra/HANDOFF_DATA.md",
+  "next_direction": "1순위 유지: Open-Meteo 아카이브 쿼터 회복 시 NASA 백필 구간(4,634,136행) 중 대표/최근 구간부터 ERA5 원본 재수집으로 소스 불연속·경계 스파이크 축소(archive probe 자동 기록). 신규국 경계(forecast-past↔NASA) 일사/운량/기압 불연속 정량 리포트 생성 후 필요 시 ERA5 치환. 111→120개국 추가 확장(동일 무인증 파이프라인) 및 wet_bulb/tendency 등 55개 파생 피처의 Version7 +24h 예측/구름 분류(train_eval_upgraded) 기여도 평가(시간순 분할)."
+}
